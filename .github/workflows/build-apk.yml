@@ -46,8 +46,8 @@ jobs:
             echo '{"appId":"com.krastty.app","appName":"Krastty","webDir":"www"}' > capacitor.config.json
           fi
 
-          if [ ! -f icon-192.png ] || [ ! -f icon-512.png ]; then
-            python3 -c "import struct,zlib; mk=lambda p,s: open(p,'wb').write(b'\x89PNG\r\n\x1a\n'+b''.join(struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff) for t,d in [(b'IHDR',struct.pack('>IIBBBBB',s,s,8,2,0,0,0)),(b'IDAT',zlib.compress(b''.join(b'\x00'+bytes((20,39,92))*s for _ in range(s)))),(b'IEND',b'')])); mk('icon-192.png',192); mk('icon-512.png',512)"
+          if [ ! -f icon-192.png ] && [ -f icon-512.png ]; then
+            cp icon-512.png icon-192.png
           fi
 
       - name: Prepare www folder
@@ -64,6 +64,14 @@ jobs:
         run: |
           if [ ! -d "android" ]; then
             npx cap add android
+          fi
+
+      - name: Apply custom Krastty launcher icon
+        run: |
+          if [ -f icon-512.png ]; then
+            python3 -m pip install --quiet pillow
+            rm -rf android/app/src/main/res/mipmap-anydpi-v26
+            python3 -c "from PIL import Image; import os; img=Image.open('icon-512.png').convert('RGBA'); [img.resize((sz,sz),Image.Resampling.LANCZOS).save(f'android/app/src/main/res/mipmap-{d}/{fn}','PNG') for d,sz in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)] if os.path.isdir(f'android/app/src/main/res/mipmap-{d}') for fn in ('ic_launcher.png','ic_launcher_round.png')]"
           fi
 
       - name: Add camera permissions
