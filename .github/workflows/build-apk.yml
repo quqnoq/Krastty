@@ -23,6 +23,33 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - name: Auto-create missing project files
+        run: |
+          if [ ! -f manifest.json ]; then
+            echo '{"name":"Krastty","short_name":"Krastty","start_url":"./index.html","display":"standalone","background_color":"#ffffff","theme_color":"#14275c","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]}' > manifest.json
+          fi
+
+          if [ ! -f sw.js ]; then
+            printf '%s\n' \
+              "const CACHE = 'krastty-v1';" \
+              "const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];" \
+              "self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())));" \
+              "self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));" \
+              "self.addEventListener('fetch', e => { if (e.request.method === 'GET') e.respondWith(caches.match(e.request).then(r => r || fetch(e.request))); });" > sw.js
+          fi
+
+          if [ ! -f package.json ]; then
+            echo '{"name":"krastty","version":"1.0.0","private":true,"dependencies":{"@capacitor/android":"^7.0.0","@capacitor/core":"^7.0.0","@capacitor/filesystem":"^7.0.0","@capacitor/share":"^7.0.0"},"devDependencies":{"@capacitor/cli":"^7.0.0"}}' > package.json
+          fi
+
+          if [ ! -f capacitor.config.json ]; then
+            echo '{"appId":"com.krastty.app","appName":"Krastty","webDir":"www"}' > capacitor.config.json
+          fi
+
+          if [ ! -f icon-192.png ] || [ ! -f icon-512.png ]; then
+            python3 -c "import struct,zlib; mk=lambda p,s: open(p,'wb').write(b'\x89PNG\r\n\x1a\n'+b''.join(struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff) for t,d in [(b'IHDR',struct.pack('>IIBBBBB',s,s,8,2,0,0,0)),(b'IDAT',zlib.compress(b''.join(b'\x00'+bytes((20,39,92))*s for _ in range(s)))),(b'IEND',b'')])); mk('icon-192.png',192); mk('icon-512.png',512)"
+          fi
+
       - name: Prepare www folder
         run: |
           mkdir -p www
