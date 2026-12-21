@@ -55,8 +55,8 @@ jobs:
           mkdir -p www
           cp index.html manifest.json sw.js icon-192.png icon-512.png www/
           sed -i '/^[[:space:]]*```/d' www/index.html
-          curl -fsSL -o www/html5-qrcode.min.js [https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js](https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js)
-          sed -i 's#[https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js#html5-qrcode.min.js#](https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js#html5-qrcode.min.js#)' www/index.html
+          curl -fsSL -o www/html5-qrcode.min.js https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js
+          sed -i 's#https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js#html5-qrcode.min.js#' www/index.html
 
       - name: Install dependencies
         run: npm install
