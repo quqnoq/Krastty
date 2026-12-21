@@ -23,40 +23,48 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Siapkan folder www (library kamera disimpan lokal supaya jalan offline)
+      - name: Prepare www folder
         run: |
           mkdir -p www
           cp index.html manifest.json sw.js icon-192.png icon-512.png www/
           curl -fsSL -o www/html5-qrcode.min.js https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js
           sed -i 's#https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js#html5-qrcode.min.js#' www/index.html
 
-      - run: npm install
+      - name: Install dependencies
+        run: npm install
 
-      - name: Buat proyek Android
-        run: npx cap add android
-
-      - name: Tambah izin kamera
+      - name: Add Android platform
         run: |
-          sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application#' android/app/src/main/AndroidManifest.xml
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
 
-      - run: npx cap sync android
+      - name: Add camera permissions
+        run: |
+          if ! grep -q "android.permission.CAMERA" android/app/src/main/AndroidManifest.xml; then
+            sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application#' android/app/src/main/AndroidManifest.xml
+          fi
+
+      - name: Sync Capacitor Android
+        run: npx cap sync android
 
       - name: Build debug APK
         working-directory: android
         run: ./gradlew assembleDebug
 
-      - name: Ganti nama APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk kasir-warung.apk
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk krastty.apk
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: kasir-warung-apk
-          path: kasir-warung.apk
+          name: krastty-apk
+          path: krastty.apk
 
-      - name: Rilis APK
+      - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Kasir Warung build ${{ github.run_number }}
-          files: kasir-warung.apk
+          name: Krastty build ${{ github.run_number }}
+          files: krastty.apk
           make_latest: true
