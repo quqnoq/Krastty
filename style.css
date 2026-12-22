@@ -132,3 +132,14 @@ input::placeholder { color: #6f749b; }
   body > #print-area { display: block !important; width: 48mm; margin: 0; font: 11px/1.35 monospace; white-space: pre-wrap; color: #000; }
   @page { margin: 3mm; }
 }
+
+@media screen and (orientation: landscape) and (min-width: 600px) {
+  .container { max-width: 1200px; padding-bottom: 70px; }
+  .topbar { padding: 8px 16px; }
+  .bottom-nav { height: 52px; }
+  .card-stack { display: grid; grid-template-columns: 3fr 2fr; grid-template-rows: auto 1fr; gap: 0 12px; align-items: start; }
+  .card-stack.has-cart { padding-bottom: 0; }
+  .card-stack > .card:first-child { grid-row: span 2; }
+  .product-grid { grid-template-columns: repeat(3, 1fr); max-height: 60vh; }
+  .total-bar { display: none; }
+}
