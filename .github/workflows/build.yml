@@ -79,6 +79,11 @@ jobs:
             sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application#' android/app/src/main/AndroidManifest.xml
           fi
 
+      - name: Lock landscape orientation
+        run: |
+          sed -i 's#<activity#<activity android:screenOrientation="sensorLandscape"#' android/app/src/main/AndroidManifest.xml
+          grep -q 'screenOrientation="sensorLandscape"' android/app/src/main/AndroidManifest.xml
+
       - name: Sync Capacitor Android
         run: npx cap sync android
 
