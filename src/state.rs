@@ -46,6 +46,34 @@ fn save<T: Serialize + ?Sized>(key: &str, value: &T) {
     }
 }
 
+fn account_key(base: &str, email: &str) -> String {
+    format!("{base}:{email}")
+}
+
+// Data versi lama (tanpa akun) dipindahkan ke akun pertama yang membukanya.
+fn load_account<T: DeserializeOwned + Serialize>(base: &str, email: &str) -> Option<T> {
+    let key = account_key(base, email);
+    if let Some(value) = load(&key) {
+        return Some(value);
+    }
+    let old: T = load(base)?;
+    save(&key, &old);
+    bridge::storage_remove(base);
+    Some(old)
+}
+
+fn products_of(session: Option<&Session>) -> Vec<Product> {
+    session
+        .and_then(|s| load_account(PRODUCTS, &s.email))
+        .unwrap_or_else(default_products)
+}
+
+fn history_of(session: Option<&Session>) -> Vec<Transaction> {
+    session
+        .and_then(|s| load_account(HISTORY, &s.email))
+        .unwrap_or_default()
+}
+
 fn default_products() -> Vec<Product> {
     [
         ("p1", "8991002101234", "Kopi Susu", 5000, 24),
@@ -77,10 +105,11 @@ pub struct App {
 
 impl App {
     pub fn use_new() -> Self {
+        let session: Signal<Option<Session>> = use_signal(|| load(SESSION));
         App {
-            session: use_signal(|| load(SESSION)),
-            products: use_signal(|| load(PRODUCTS).unwrap_or_else(default_products)),
-            history: use_signal(|| load(HISTORY).unwrap_or_default()),
+            session,
+            products: use_signal(|| products_of(session.peek().as_ref())),
+            history: use_signal(|| history_of(session.peek().as_ref())),
             cart: use_signal(Vec::new),
             paid: use_signal(String::new),
             page: use_signal(|| Page::Kasir),
@@ -105,7 +134,7 @@ impl App {
         users.push(User {
             store: store.into(),
             email: email.clone(),
-            password: password.into(),
+            password: model::hash_password(password, &format!("{email}{}", bridge::now_millis())),
         });
         save(USERS, &users);
         self.start(Session {
@@ -117,20 +146,30 @@ impl App {
 
     pub fn login(self, email: &str, password: &str) -> Result<(), &'static str> {
         let email = email.trim().to_lowercase();
-        let users: Vec<User> = load(USERS).unwrap_or_default();
-        let user = users
-            .into_iter()
-            .find(|u| u.email == email && u.password == password)
+        let mut users: Vec<User> = load(USERS).unwrap_or_default();
+        let index = users
+            .iter()
+            .position(|u| u.email == email && model::password_matches(&u.password, password))
             .ok_or("Email atau password salah.")?;
-        self.start(Session {
-            store: user.store,
-            email: user.email,
-        });
+        if !users[index].password.starts_with("s1$") {
+            users[index].password =
+                model::hash_password(password, &format!("{email}{}", bridge::now_millis()));
+            save(USERS, &users);
+        }
+        let session = Session {
+            store: users[index].store.clone(),
+            email,
+        };
+        self.start(session);
         Ok(())
     }
 
     fn start(self, session: Session) {
         save(SESSION, &session);
+        let mut products = self.products;
+        let mut history = self.history;
+        products.set(products_of(Some(&session)));
+        history.set(history_of(Some(&session)));
         let mut current = self.session;
         current.set(Some(session));
     }
@@ -214,10 +253,10 @@ impl App {
 
         let mut stored = self.products;
         let mut history = self.history;
-        save(PRODUCTS, &products);
+        save(&self.key(PRODUCTS), &products);
         stored.set(products);
         history.write().insert(0, trx.clone());
-        save(HISTORY, &*history.read());
+        save(&self.key(HISTORY), &*history.read());
         self.clear_cart();
         self.say(true, "Transaksi tersimpan.".into());
 
@@ -250,7 +289,7 @@ impl App {
                 }),
             }
         }
-        save(PRODUCTS, &*products.read());
+        save(&self.key(PRODUCTS), &*products.read());
     }
 
     pub fn delete_product(self, id: &str) {
@@ -261,7 +300,15 @@ impl App {
         let mut cart = self.cart;
         products.write().retain(|p| p.id != id);
         cart.write().retain(|l| l.id != id);
-        save(PRODUCTS, &*products.read());
+        save(&self.key(PRODUCTS), &*products.read());
+    }
+
+    fn key(self, base: &str) -> String {
+        let session = self.session.peek();
+        match session.as_ref() {
+            Some(s) => account_key(base, &s.email),
+            None => base.into(),
+        }
     }
 
     fn store_name(self) -> String {
