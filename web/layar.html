@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Layar Pembeli</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: #07071a; color: #fff; font-family: system-ui, sans-serif; padding: 3vmin; gap: 2vmin; }
+  h1 { font-size: 5vmin; }
+  #status { color: #9a9ab5; font-size: 3vmin; }
+  ul { flex: 1; overflow: auto; list-style: none; padding: 0; font-size: 4vmin; }
+  li { display: flex; justify-content: space-between; gap: 16px; padding: 1.5vmin 0; border-bottom: 1px solid #26264a; }
+  footer { border-top: 3px solid #fff; padding-top: 2vmin; text-align: right; }
+  footer span { font-size: 4vmin; color: #9a9ab5; }
+  #total { display: block; font-size: 13vmin; font-weight: 800; }
+</style>
+</head>
+<body>
+  <h1 id="store">Krastty</h1>
+  <p id="status">Menghubungkan…</p>
+  <ul id="items"></ul>
+  <footer><span>Total belanja</span><strong id="total">Rp 0</strong></footer>
+<script src="layar.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+const code = new URLSearchParams(location.search).get('k');
+
+function show(data) {
+  $('store').textContent = data.store || 'Krastty';
+  $('total').textContent = rp(data.total);
+  $('status').textContent = data.items.length ? '' : 'Selamat datang';
+  $('items').replaceChildren(...data.items.map(i => {
+    const li = document.createElement('li');
+    for (const text of [i.nama + ' × ' + i.qty, rp(i.harga * i.qty)]) {
+      const span = document.createElement('span');
+      span.textContent = text;
+      li.appendChild(span);
+    }
+    return li;
+  }));
+  $('items').scrollTop = $('items').scrollHeight;
+}
+
+if (!code) {
+  $('status').textContent = 'Buka tautan dari tombol "Layar pembeli" di kasir.';
+} else {
+  const fail = e => { $('status').textContent = 'Gagal tersambung: ' + (e.code || e.message); };
+  layarConnect().then(db => {
+    $('status').textContent = 'Menunggu kasir…';
+    db.collection('layar').doc(code).onSnapshot(doc => { if (doc.exists) show(doc.data()); }, fail);
+  }).catch(fail);
+}
+</script>
+</body>
+</html>
