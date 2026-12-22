@@ -118,6 +118,7 @@ pub fn Shell(app: App) -> Element {
                     span { "{s.email}" }
                 }
             }
+            button { class: "btn-logout", onclick: move |_| bridge::show_display_link(), "Layar pembeli" }
             button { class: "btn-logout", onclick: move |_| app.logout(), "Keluar" }
         }
         main { class: "container",

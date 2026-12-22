@@ -25,6 +25,10 @@ extern "C" {
     pub fn stop_scanner();
     #[wasm_bindgen(js_name = printText)]
     pub fn print_text(text: &str);
+    #[wasm_bindgen(js_name = publishCart)]
+    pub fn publish_cart(json: &str);
+    #[wasm_bindgen(js_name = showDisplayLink)]
+    pub fn show_display_link();
 }
 
 pub fn js_callback(f: impl FnMut(String) + 'static) -> JsValue {
