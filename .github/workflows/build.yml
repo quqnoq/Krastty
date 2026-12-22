@@ -29,12 +29,24 @@ jobs:
       - name: Test
         run: rustc --edition 2021 --test src/model.rs -o target-test && ./target-test
 
+      - name: Isi API key Firebase
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+        run: |
+          [ -n "$FIREBASE_API_KEY" ] || echo "::warning::Secret FIREBASE_API_KEY belum diisi, layar pembeli tidak akan tersambung"
+          sed -i "s#__FIREBASE_API_KEY__#$FIREBASE_API_KEY#" web/layar.js
+
       - name: Build web
         run: trunk build --release --public-url ./
 
       - uses: actions/upload-artifact@v4
         with:
           name: krastty-web
+          path: dist
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
           path: dist
 
       - uses: actions/setup-node@v4
@@ -120,3 +132,17 @@ jobs:
           name: Krastty build ${{ github.run_number }}
           files: krastty.apk
           prerelease: ${{ github.ref != 'refs/heads/main' }}
+
+  pages:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
