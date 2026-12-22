@@ -106,11 +106,24 @@ pub struct App {
 impl App {
     pub fn use_new() -> Self {
         let session: Signal<Option<Session>> = use_signal(|| load(SESSION));
+        let cart: Signal<Vec<Line>> = use_signal(Vec::new);
+        // Setiap keranjang berubah, layar pembeli ikut diperbarui.
+        use_effect(move || {
+            let cart = cart.read();
+            if let Some(s) = session.read().as_ref() {
+                let data = serde_json::json!({
+                    "store": s.store,
+                    "items": *cart,
+                    "total": model::total(&cart),
+                });
+                bridge::publish_cart(&data.to_string());
+            }
+        });
         App {
             session,
             products: use_signal(|| products_of(session.peek().as_ref())),
             history: use_signal(|| history_of(session.peek().as_ref())),
-            cart: use_signal(Vec::new),
+            cart,
             paid: use_signal(String::new),
             page: use_signal(|| Page::Kasir),
             scan: use_signal(|| Scan::Off),
